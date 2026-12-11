@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0.0",
+  "name": "Harbour Kettles support pipeline",
+  "business": "harbour-kettles",
+  "lead_fields": [
+    { "id": "request", "label": "What they need help with" },
+    { "id": "contact-name", "label": "Who to contact" },
+    { "id": "product", "label": "Which product" },
+    { "id": "resolution", "label": "How it was resolved" }
+  ],
+  "stages": [
+    { "id": "new-request", "name": "New request", "enter_when": "We know what they need help with", "needs": ["request"], "follow_ups": [] },
+    { "id": "product-identified", "name": "Product identified", "enter_when": "We know who to contact and which product is involved", "needs": ["contact-name", "product"], "follow_ups": [
+      { "after_quiet_days": 2, "action": "remind", "message": "Harbour Kettles support checking in. Can we help with any product details?" },
+      { "after_quiet_days": 7, "action": "close-as-quiet", "message": null }
+    ] },
+    { "id": "resolved", "name": "Resolved", "enter_when": "A resolution has been recorded", "needs": ["resolution"], "follow_ups": [] }
+  ]
+}

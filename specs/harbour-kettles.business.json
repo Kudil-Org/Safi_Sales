@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0.0",
+  "id": "harbour-kettles",
+  "name": "Harbour Kettles",
+  "legal_name": "Harbour Kettles Ltd.",
+  "website": "https://harbour-kettles.example/",
+  "summary": "Harbour Kettles makes small-batch electric kettles. Its service team handles product questions and warranty enquiries.",
+  "offer": {
+    "name": "Electric kettles",
+    "description": "Small-batch electric kettles for home use.",
+    "first_consultation": "free",
+    "pricing": "on-request"
+  },
+  "delivery": {
+    "total_weeks": 2,
+    "steps": [
+      { "id": "learn-products", "name": "Learn products", "first_week": 1, "last_week": 1, "what_happens": "Map the product range, warranty rules and support questions." },
+      { "id": "launch-support", "name": "Launch support", "first_week": 2, "last_week": 2, "what_happens": "Prepare and review the support workflow." }
+    ]
+  },
+  "service": {
+    "channels": ["email", "web"],
+    "human": "A Harbour Kettles support specialist reviews unusual product and warranty cases.",
+    "runs_in": "A Harbour Kettles-owned cloud environment."
+  },
+  "contact": { "phone": "+1 202-555-0147", "email": "support@harbour-kettles.example", "address": "100 Example Wharf, Sample City, CA 90000" },
+  "facts": [
+    { "id": "products", "title": "Products", "text": "Harbour Kettles makes small-batch electric kettles for home use." },
+    { "id": "support", "title": "Support", "text": "The service team handles product questions and warranty enquiries." }
+  ]
+}

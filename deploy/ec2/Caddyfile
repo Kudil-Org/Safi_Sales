@@ -1,0 +1,6 @@
+# Copyright 2026 Lotus AI Works LLC. Proprietary and confidential.
+# Replace sales.example.com with your domain pointed at this EC2 instance.
+
+sales.example.com {
+  reverse_proxy 127.0.0.1:3000
+}

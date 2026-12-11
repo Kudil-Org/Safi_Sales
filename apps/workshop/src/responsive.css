@@ -1,0 +1,267 @@
+/* Small refinements layered over the Workshop's existing visual system. */
+
+.local-ai-note {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 14px;
+  background: #f5f7f2;
+  color: #66746b;
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.local-ai-note strong {
+  color: #36594b;
+  font-size: 9px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.online-dot.local {
+  background: #c6a96b;
+}
+
+.stage-copy strong,
+.chat-message {
+  font-size: 12px;
+}
+
+.stage-copy small {
+  font-size: 10px;
+}
+
+.chat-thread {
+  min-height: 350px;
+  height: min(52vh, 560px);
+}
+
+.chat-viewport {
+  padding: 14px 16px;
+}
+
+.chat-message {
+  max-width: min(88%, 560px);
+  padding: 11px 13px;
+  line-height: 1.65;
+}
+
+.composer textarea {
+  font-size: 12px;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #568875;
+  outline-offset: 2px;
+}
+
+@media (max-width: 1080px) {
+  .content-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .right-column {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .chat-card {
+    grid-row: span 2;
+  }
+}
+
+@media (max-width: 720px) {
+  body {
+    min-width: 0;
+  }
+
+  .topbar {
+    height: 62px;
+    padding: 0 14px;
+  }
+
+  .sidebar {
+    position: relative;
+    inset: auto;
+    width: auto;
+    padding: 12px 14px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px 10px;
+    border-right: 0;
+    border-bottom: 1px solid #e9e8e4;
+    margin-top: 62px;
+  }
+
+  .sidebar-heading,
+  .business-card,
+  .section-row,
+  .pipeline-nav,
+  .empty-pipelines {
+    grid-column: 1 / -1;
+  }
+
+  .sidebar-heading {
+    padding: 0 2px 2px;
+  }
+
+  .business-card {
+    height: 50px;
+  }
+
+  .section-row {
+    margin: 4px 2px 0;
+  }
+
+  .pipeline-nav {
+    padding: 8px;
+  }
+
+  .template-select-label {
+    margin: 0;
+    min-width: 0;
+  }
+
+  .new-pipeline {
+    align-self: end;
+    min-height: 34px;
+    margin: 0 3px 3px;
+  }
+
+  .sidebar-bottom {
+    display: none;
+  }
+
+  .main-area {
+    max-width: none;
+    margin: 0;
+    padding: 22px 14px 24px;
+  }
+
+  .page-heading {
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .page-heading h1 {
+    font-size: 21px;
+  }
+
+  .page-heading p {
+    max-width: 42ch;
+    line-height: 1.55;
+  }
+
+  .page-heading > .primary-button {
+    flex: none;
+    padding: 9px 10px;
+  }
+
+  .content-grid {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .left-column,
+  .right-column {
+    width: 100%;
+  }
+
+  .right-column {
+    display: flex;
+  }
+
+  .chat-thread {
+    min-height: 300px;
+    height: 44vh;
+  }
+
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .leads-card .card-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+
+  .lead-row {
+    flex-wrap: wrap;
+  }
+
+  .status-chip {
+    margin-left: 38px;
+  }
+
+  .lead-actions {
+    flex-wrap: wrap;
+  }
+
+  .page-footer {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .topbar {
+    gap: 9px;
+  }
+
+  .demo-tag {
+    width: 26px;
+    height: 26px;
+    overflow: hidden;
+    padding: 0;
+    justify-content: center;
+    font-size: 0;
+  }
+
+  .demo-tag span {
+    flex: none;
+  }
+
+  .profile-dot {
+    display: none;
+  }
+
+  .main-area {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .page-heading {
+    flex-direction: column;
+  }
+
+  .page-heading > .primary-button {
+    align-self: flex-start;
+  }
+
+  .stages-card,
+  .leads-card,
+  .detail-card,
+  .messages-card {
+    padding: 14px 12px;
+  }
+
+  .field-update {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 31px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

@@ -1,0 +1,307 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Safi Sales API
+  version: 1.0.0
+  summary: Create Template-driven sales pipeline Instances and work made-up leads.
+  description: |
+    Copyright 2026 Lotus AI Works LLC. Proprietary and confidential.
+    Lead content is stored in Supabase only. Gateway records, events, and logs carry no lead details.
+servers:
+  - url: /api
+security:
+  - bearerAuth: []
+tags:
+  - name: Gateway
+  - name: Pipelines
+  - name: Leads
+  - name: Follow-ups
+paths:
+  /gateway/templates:
+    post:
+      tags: [Gateway]
+      operationId: register_template
+      summary: Register a Template using the standard Gateway interface.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterTemplateRequest' }
+      responses:
+        '201': { description: Stored Template. }
+        '200': { description: Existing Template returned for this idempotency key. }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /gateway/templates/{template_guid}:
+    get:
+      tags: [Gateway]
+      operationId: get_template
+      summary: Read a registered Template exactly as stored.
+      parameters:
+        - name: template_guid
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/Guid' }
+      responses:
+        '200': { description: The Template record. }
+        '404': { $ref: '#/components/responses/Problem' }
+  /gateway/instances:
+    post:
+      tags: [Gateway]
+      operationId: register_instance
+      summary: Register an Instance made from a registered Template.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterInstanceRequest' }
+      responses:
+        '201': { description: Stored Instance. }
+        '200': { description: Existing Instance returned for this idempotency key. }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /gateway/instances/{instance_guid}:
+    get:
+      tags: [Gateway]
+      operationId: get_instance
+      summary: Read a registered Instance exactly as stored.
+      parameters:
+        - name: instance_guid
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/Guid' }
+      responses:
+        '200': { description: The Instance record. }
+        '404': { $ref: '#/components/responses/Problem' }
+  /pipelines:
+    post:
+      tags: [Pipelines]
+      operationId: create_pipeline
+      summary: Register a Template and create its pipeline Instance.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [template]
+              properties:
+                template: { type: object }
+                parent_template_guid: { oneOf: [{ $ref: '#/components/schemas/Guid' }, { type: 'null' }] }
+      responses:
+        '201': { description: Pipeline created. }
+        '200': { description: Existing pipeline returned. }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /pipelines/{pipeline_guid}:
+    get:
+      tags: [Pipelines]
+      operationId: get_pipeline
+      summary: Read a pipeline, its Template stages, and open lead counts.
+      parameters:
+        - $ref: '#/components/parameters/PipelineGuidPath'
+      responses:
+        '200': { description: The pipeline record and stage counts. }
+        '404': { $ref: '#/components/responses/Problem' }
+  /pipelines/{pipeline_guid}/leads:
+    post:
+      tags: [Leads]
+      operationId: add_lead
+      summary: Add a lead to the first stage when its required fields are known.
+      parameters:
+        - $ref: '#/components/parameters/PipelineGuidPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [fields]
+              properties:
+                fields: { type: object }
+      responses:
+        '201': { description: Lead added. }
+        '400': { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [Leads]
+      operationId: list_leads
+      summary: List leads for a pipeline or one stage.
+      parameters:
+        - $ref: '#/components/parameters/PipelineGuidPath'
+        - name: stage_id
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string, enum: [open, closed] }
+      responses:
+        '200': { description: Matching leads. }
+  /pipelines/{pipeline_guid}/leads/{lead_guid}:
+    get:
+      tags: [Leads]
+      operationId: get_lead
+      summary: Read one lead and its activity details.
+      parameters:
+        - $ref: '#/components/parameters/PipelineGuidPath'
+        - $ref: '#/components/parameters/LeadGuidPath'
+      responses:
+        '200': { description: The lead. }
+        '404': { $ref: '#/components/responses/Problem' }
+  /pipelines/{pipeline_guid}/leads/{lead_guid}/fields:
+    patch:
+      tags: [Leads]
+      operationId: set_lead_fields
+      summary: Record fields newly known about the lead and reset quiet time.
+      parameters:
+        - $ref: '#/components/parameters/PipelineGuidPath'
+        - $ref: '#/components/parameters/LeadGuidPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [fields]
+              properties:
+                fields: { type: object }
+      responses:
+        '200': { description: Updated lead. }
+        '400': { $ref: '#/components/responses/Problem' }
+  /pipelines/{pipeline_guid}/leads/{lead_guid}/move:
+    post:
+      tags: [Leads]
+      operationId: move_lead
+      summary: Move a lead exactly one stage forward when it is ready.
+      parameters:
+        - $ref: '#/components/parameters/PipelineGuidPath'
+        - $ref: '#/components/parameters/LeadGuidPath'
+      responses:
+        '200': { description: Lead moved. }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /pipelines/{pipeline_guid}/leads/{lead_guid}/close:
+    post:
+      tags: [Leads]
+      operationId: close_lead
+      summary: Close a lead as lost and record a category for the reason.
+      parameters:
+        - $ref: '#/components/parameters/PipelineGuidPath'
+        - $ref: '#/components/parameters/LeadGuidPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, enum: [price, timing, fit, no-response, other] }
+      responses:
+        '200': { description: Lead closed. }
+  /pipelines/{pipeline_guid}/leads/{lead_guid}/book-call:
+    post:
+      tags: [Leads]
+      operationId: book_call
+      summary: Book the free consultation through Calnode.
+      parameters:
+        - $ref: '#/components/parameters/PipelineGuidPath'
+        - $ref: '#/components/parameters/LeadGuidPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [starts_at]
+              properties:
+                starts_at: { type: string, format: date-time }
+      responses:
+        '201': { description: Call booked. }
+        '502': { $ref: '#/components/responses/Problem' }
+  /jobs/run-follow-ups:
+    post:
+      tags: [Follow-ups]
+      operationId: run_follow_ups
+      summary: Send due reminders to the message queue and close quiet leads.
+      description: Intended for the configured Windmill schedule; test mode alone may supply `now`.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                now: { type: string, format: date-time }
+      responses:
+        '200': { description: Follow-up run summary. }
+        '401': { $ref: '#/components/responses/Problem' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { $ref: '#/components/schemas/Guid' }
+    PipelineGuidPath:
+      name: pipeline_guid
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Guid' }
+    LeadGuidPath:
+      name: lead_guid
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Guid' }
+  schemas:
+    Guid:
+      type: string
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    RegisterTemplateRequest:
+      type: object
+      required: [name, parent_template_guid, schema, template, source_uri]
+      properties:
+        name: { type: string }
+        parent_template_guid: { oneOf: [{ $ref: '#/components/schemas/Guid' }, { type: 'null' }] }
+        schema: { type: object }
+        template: { type: object }
+        source_uri: { type: [string, 'null'], format: uri }
+    RegisterInstanceRequest:
+      type: object
+      required: [name, template_guid, configuration, configuration_hash, location]
+      properties:
+        name: { type: string }
+        template_guid: { $ref: '#/components/schemas/Guid' }
+        configuration: { type: object }
+        configuration_hash: { type: string, pattern: '^[0-9a-f]{64}$' }
+        location: { type: string, format: uri }
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        errors: { type: array, items: { type: object } }
+  responses:
+    Problem:
+      description: A refusal or operation failure.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }

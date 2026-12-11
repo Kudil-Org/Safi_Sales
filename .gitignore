@@ -1,10 +1,13 @@
 .worktrees/
 node_modules/
 **/node_modules/
+.npm-cache/
+data/
 dist/
 coverage/
 playwright-report/
 test-results/
+.playwright-browsers/
 .env
 .env.*
 !.env.example

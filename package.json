@@ -1,0 +1,49 @@
+{
+  "name": "safi-sales",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "dev": "concurrently -k \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "tsx watch src/server.ts",
+    "dev:web": "vite --config apps/workshop/vite.config.ts",
+    "build": "tsc && vite build --config apps/workshop/vite.config.ts",
+    "start": "node dist/src/server.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "validate:specs": "tsx scripts/validate-specs.ts",
+    "windmill:export": "tsx scripts/export-windmill.ts",
+    "scan:secrets": "tsx scripts/scan-secrets.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "^3.0.0",
+    "@assistant-ui/ai-sdk": "^0.0.18",
+    "@assistant-ui/react": "^0.15.39",
+    "@clickhouse/client": "^1.13.0",
+    "@supabase/supabase-js": "^2.90.0",
+    "canonicalize": "^2.1.0",
+    "ai": "^7.0.183",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "fastify": "^5.12.8",
+    "fastify-plugin": "^5.1.0",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3",
+    "yaml": "^2.8.2",
+    "zod": "^4.2.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.0",
+    "@types/node": "^22.19.0",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^5.1.2",
+    "concurrently": "^9.2.1",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.1",
+    "vitest": "^4.0.15"
+  }
+}
