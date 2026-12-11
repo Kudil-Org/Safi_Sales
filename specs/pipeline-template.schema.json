@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://safi.ai/schemas/00/pipeline-template/1.0.0/pipeline-template.schema.json",
+  "$comment": "Copyright 2026 Lotus AI Works LLC. Proprietary and confidential.",
+  "title": "Pipeline Template",
+  "description": "A complete sales pipeline: its stages in order, what must be known before a lead can enter each stage, and the follow-ups that fall due at each stage. Every field is required and unknown fields are refused. A Template never contains a secret, a password, a key or a person's private details.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "name",
+    "business",
+    "lead_fields",
+    "stages"
+  ],
+  "properties": {
+    "schema_version": {
+      "description": "Version of this schema the Template was written for.",
+      "const": "1.0.0"
+    },
+    "name": {
+      "description": "Name shown to people.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "business": {
+      "description": "ID of the business in the shared business description.",
+      "$ref": "#/$defs/id"
+    },
+    "lead_fields": {
+      "description": "Everything that can be known about a lead.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 40,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        }
+      }
+    },
+    "stages": {
+      "description": "The stages, in order. A lead enters a stage only when every field in `needs` is known.",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "enter_when",
+          "needs",
+          "follow_ups"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "enter_when": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "needs": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 40,
+            "items": {
+              "$ref": "#/$defs/id"
+            },
+            "uniqueItems": true
+          },
+          "follow_ups": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "after_quiet_days",
+                "action",
+                "message"
+              ],
+              "properties": {
+                "after_quiet_days": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 365
+                },
+                "action": {
+                  "enum": [
+                    "remind",
+                    "close-as-quiet"
+                  ]
+                },
+                "message": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 2000
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "description": "A short ID: lower-case words joined by hyphens.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "maxLength": 63
+    }
+  }
+}

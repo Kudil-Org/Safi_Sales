@@ -1,0 +1,168 @@
+{
+  "schema_version": "1.0.0",
+  "name": "Lotus AI Works pipeline",
+  "business": "lotus-ai-works",
+  "lead_fields": [
+    {
+      "id": "who",
+      "label": "Who they are"
+    },
+    {
+      "id": "wants-handled",
+      "label": "What they want handled"
+    },
+    {
+      "id": "call-held",
+      "label": "Consultation call held"
+    },
+    {
+      "id": "channels",
+      "label": "Their channels"
+    },
+    {
+      "id": "success",
+      "label": "What success means to them"
+    },
+    {
+      "id": "decider",
+      "label": "Who decides"
+    },
+    {
+      "id": "proposal-sent",
+      "label": "Proposal sent"
+    },
+    {
+      "id": "decision",
+      "label": "Accepted, or declined with the reason"
+    },
+    {
+      "id": "aws-access",
+      "label": "Access to their AWS account granted"
+    },
+    {
+      "id": "engagement-started",
+      "label": "Engagement started"
+    },
+    {
+      "id": "workflows-mapped",
+      "label": "Workflows mapped"
+    },
+    {
+      "id": "deployed",
+      "label": "Deployed"
+    },
+    {
+      "id": "named-person",
+      "label": "Their named person"
+    }
+  ],
+  "stages": [
+    {
+      "id": "enquiry",
+      "name": "Enquiry",
+      "enter_when": "We know who they are and what they want handled",
+      "needs": [
+        "who",
+        "wants-handled"
+      ],
+      "follow_ups": []
+    },
+    {
+      "id": "free-consultation",
+      "name": "Free consultation",
+      "enter_when": "A call is booked through Calnode and held",
+      "needs": [
+        "call-held"
+      ],
+      "follow_ups": []
+    },
+    {
+      "id": "fit-confirmed",
+      "name": "Fit confirmed",
+      "enter_when": "We know their channels, what success means to them, and who decides",
+      "needs": [
+        "channels",
+        "success",
+        "decider"
+      ],
+      "follow_ups": [
+        {
+          "after_quiet_days": 2,
+          "action": "remind",
+          "message": "This is Lotus AI Works, checking in. Is there anything you need from us to decide?"
+        },
+        {
+          "after_quiet_days": 7,
+          "action": "close-as-quiet",
+          "message": null
+        }
+      ]
+    },
+    {
+      "id": "proposal",
+      "name": "Proposal",
+      "enter_when": "The four-week engagement has been offered",
+      "needs": [
+        "proposal-sent"
+      ],
+      "follow_ups": [
+        {
+          "after_quiet_days": 2,
+          "action": "remind",
+          "message": "This is Lotus AI Works, checking in. Is there anything you need from us to decide?"
+        },
+        {
+          "after_quiet_days": 7,
+          "action": "close-as-quiet",
+          "message": null
+        }
+      ]
+    },
+    {
+      "id": "won-or-lost",
+      "name": "Won or lost",
+      "enter_when": "They accepted, or declined with a reason recorded",
+      "needs": [
+        "decision"
+      ],
+      "follow_ups": []
+    },
+    {
+      "id": "onboarded",
+      "name": "Onboarded to their own cloud",
+      "enter_when": "They have their own AWS account and have granted us access",
+      "needs": [
+        "aws-access"
+      ],
+      "follow_ups": []
+    },
+    {
+      "id": "consulting",
+      "name": "Consulting, week 1",
+      "enter_when": "The engagement has started",
+      "needs": [
+        "engagement-started"
+      ],
+      "follow_ups": []
+    },
+    {
+      "id": "building",
+      "name": "Building, weeks 2 and 3",
+      "enter_when": "Their workflows are mapped and the service is being trained",
+      "needs": [
+        "workflows-mapped"
+      ],
+      "follow_ups": []
+    },
+    {
+      "id": "running",
+      "name": "Running",
+      "enter_when": "It is deployed, with their named person assigned",
+      "needs": [
+        "deployed",
+        "named-person"
+      ],
+      "follow_ups": []
+    }
+  ]
+}

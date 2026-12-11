@@ -1,0 +1,834 @@
+===== PAGE 1 =====
+SOW 00-05: Safi Sales
+Dec 10, 2026
+·
+want to upgrade to Sonnet
+What this SOW delivers
+Safi Sales delivers templated sales pipelines built on best practice for small businesses. A
+Template is a complete pipeline: its stages in order, what must be known before a lead can
+move to the next stage, the follow-ups that fall due at each stage and when, and the
+messages they send. An Instance is one business's running pipeline, holding that
+business's leads. The Service contains no pipeline of its own and runs whatever the
+Template describes.
+Item
+This SOW
+SOW number
+00-05
+Issued by
+Lotus AI Works LLC
+Size
+One developer, six working hours
+Due
+Within 24 hours of the authorized start
+Status
+Final. Issued 10 December 2026.
+The developer delivers five things:
+1.
+safi-sales.openapi.yaml
+, written first, from the Operations table in this SOW, in
+the style of
+instantiation.openapi.yaml
+.
+2.
+The back end, with those operations, with follow-ups run by Windmill and calls booked
+through Calnode.
+3.
+A Workshop conversation in assistant-ui, where a pipeline is created and leads are
+worked.
+4.
+Tests A01 to A23, automated and passing live.
+5.
+The proof and the handover.
+Standard terms
+This part is the same in every SOW in the series.
+1
+/
+15
+===== PAGE 2 =====
+Every SOW in this series delivers one standalone Service that creates Instances from
+Templates. A Template is a JSON file defined by a JSON Schema that we supply. An
+Instance is created from one registered Template and stays tied to it; a changed Template
+is a new Template. Every Template and Instance is registered through an OpenAPI
+Gateway, which assigns each a GUID and never alters a stored record. A Service is used by
+conversation in an assistant-ui front end, where the AI calls the Gateway's operations. The
+developer builds the Service exactly to the supplied specs and tests it against their own
+instance of the Gateway. Our team then tests it from our own cloud, through our own
+Gateway and endpoint.
+2
+/
+15
+===== PAGE 3 =====
+Term
+Rule
+Size
+One developer, one SOW, one Service that works
+by itself. Six working hours.
+Delivery
+Due within 24 hours of the authorized start.
+Specifications
+The JSON Schema and OpenAPI files in the SOW
+are the contract. JSON Schema is the source of
+truth. Build exactly to them.
+Open source
+Used exactly as published and never modified.
+Every component used is listed in the repository's
+preamble.
+AI-first
+An AI coding assistant is used throughout.
+AI_LOG.md
+records the work as it happens. No
+secret is ever given to an AI tool.
+Developer's testing
+Against the developer's own instance of the
+Gateway, in the developer's own cloud.
+Our testing
+After handover, from our own cloud, through our
+own Gateway and endpoint. It is not part of the six
+hours.
+Acceptance and payment
+We pay only when we accept the Service by
+actually using it. We alone decide. There is no part
+payment.
+Blocked
+If something needed is missing, or six hours is not
+credible, the developer reports BLOCKED before
+starting and does not deliver a partial Service.
+IP rights
+By agreeing to a SOW, the Developer agrees that all code, documentation and other work
+created under it ("the Work") is the sole and exclusive property of Lotus AI Works LLC
+from the moment it is created. To the extent the Work is not a work made for hire, the
+Developer hereby irrevocably assigns to Lotus AI Works LLC all rights in it worldwide,
+including all copyrights, and waives any moral rights as far as the law allows. The only
+exception is the open source components listed in the preamble of the repository, each
+with its name, version and license. These stay under their own licenses, and no open
+3
+/
+15
+===== PAGE 4 =====
+source component may be used unless it is listed there. All work is done in the repository
+Lotus AI Works LLC provisions in its own Git account, and every source file carries the
+notice "Copyright 2026 Lotus AI Works LLC. Proprietary and confidential." The Developer
+confirms that the Work is original and contains no code belonging to anyone else, apart
+from the listed open source components. The Developer will keep the Work confidential,
+will keep no copy and make no use of it after handover, and will sign any further document
+Lotus AI Works LLC reasonably needs to confirm its ownership.
+What we supply and what the developer brings
+The six hours start only when everything in both lists is in the developer's hands and
+working.
+We supply
+File
+The Pipeline Template schema
+pipeline-template.schema.json
+The first Template, for Lotus AI Works
+lotus-pipeline.pipeline-template.json
+The standard Gateway interface
+instantiation.openapi.yaml
+The shared business description and its
+schema
+lotus-ai-works.business.json
+,
+business.schema.json
+The standard event shape and its table
+event.schema.json
+,
+events.clickhouse.sql
+The Gateway's code and bring-up script
+From the Safi Gateway SOW
+A repository in our Git account
+Named at the authorized start
+The developer brings:
+Their own Gateway instance, Supabase, Windmill, Calnode and ClickHouse, and
+LiteLLM with a model under the profile
+standard
+.
+Their own AI coding assistant.
+Before the clock starts, the developer confirms each of these in writing, or reports
+BLOCKED:
+Every supplied file is received and passes validation.
+Their Gateway instance is up and
+register_template
+answers.
+Windmill can run a script on a schedule, and a booking can be made in Calnode.
+4
+/
+15
+===== PAGE 5 =====
+Six hours is credible for this SOW.
+Components
+Job
+Component
+Used here for
+Working data and sign-in
+Supabase
+Pipelines, leads, what is known about
+each, messages waiting to go
+Our own scripts and
+scheduled jobs
+Windmill
+Calling
+run_follow_ups
+on a
+schedule
+Bookings and calendars
+Calnode
+The consultation call
+Events
+ClickHouse
+The table
+events
+Service code
+Node 22 with
+TypeScript, Ajv
+The back end
+Chat front end
+assistant-ui, React, Vite,
+LiteLLM
+The Workshop
+The OpenAPI Gateway
+The developer's own
+instance
+Registering Templates and pipelines
+Tests
+Vitest, Playwright
+A01 to A23
+The Pipeline Template
+A Pipeline Template is a JSON file that passes
+pipeline-template.schema.json
+. All five
+fields are required, and a field the schema does not name is refused.
+Field
+Holds
+What the service does with it
+schema_version
+1.0.0
+Refuses any other value.
+name
+Up to 80 characters
+The pipeline's name.
+business
+An ID, here
+lotus-ai-works
+Finds the shared business
+description.
+5
+/
+15
+===== PAGE 6 =====
+Field
+Holds
+What the service does with it
+lead_fields
+1 to 40 things that can be known
+about a lead
+The only things that can be
+recorded about a lead.
+stages
+2 to 30 stages, in order
+Runs them in this order.
+Each stage holds:
+Field
+Holds
+What the service does with it
+id
+,
+name
+The stage's ID and name
+Shows them.
+enter_when
+A sentence
+Shows it to the person as the reason
+for the stage.
+needs
+IDs from
+lead_fields
+Lets a lead in only when every one of
+these is known. Refuses a Template
+that names a field not in
+lead_fields
+.
+follow_ups
+Up to 5, each with quiet days, an
+action and a message
+After that many days with nothing
+happening on a lead in this stage,
+sends the message or closes the
+lead as quiet.
+The first Template is
+lotus-pipeline.pipeline-template.json
+, with these nine stages:
+Stage
+A lead enters when
+Needs
+1. Enquiry
+We know who they are and what
+they want handled
+who
+,
+wants-handled
+2. Free consultation
+A call is booked through Calnode and
+held
+call-held
+3. Fit confirmed
+We know their channels, what
+success means to them, and who
+decides
+channels
+,
+success
+,
+decider
+4. Proposal
+The four-week engagement has
+been offered
+proposal-sent
+6
+/
+15
+===== PAGE 7 =====
+Stage
+A lead enters when
+Needs
+5. Won or lost
+They accepted, or declined with a
+reason recorded
+decision
+6. Onboarded to their
+own cloud
+They have their own AWS account
+and have granted us access
+aws-access
+7. Consulting, week 1
+The engagement has started
+engagement-started
+8. Building, weeks 2 and
+3
+Their workflows are mapped and the
+service is being trained
+workflows-mapped
+9. Running
+It is deployed, with their named
+person assigned
+deployed
+,
+named-
+person
+Stages 3 and 4 each have two follow-ups: a reminder after two quiet days, and the lead
+closed as quiet after seven.
+Operations
+Safi Sales calls the four standard Gateway operations, with the caller's own sign-in token,
+and adds ten of its own.
+Operation
+Called by
+Does
+create_pipeline
+Workshop AI
+Starts a pipeline from a registered Template
+and registers it as an Instance.
+get_pipeline
+Workshop AI
+Reads a pipeline: its stages and how many
+leads are in each.
+add_lead
+Workshop AI
+Adds a lead to the first stage, if what that
+stage needs is known.
+set_lead_fields
+Workshop AI
+Records what is now known about a lead.
+move_lead
+Workshop AI
+Moves a lead to the next stage, if what that
+stage needs is known.
+close_lead
+Workshop AI
+Closes a lead as lost, with the reason.
+get_lead
+Workshop AI
+Reads one lead: its stage, what is known, and
+what has happened.
+7
+/
+15
+===== PAGE 8 =====
+Operation
+Called by
+Does
+list_leads
+Workshop AI
+Lists the leads in a pipeline or in one stage.
+book_call
+Workshop AI
+Books the consultation call in Calnode.
+run_follow_ups
+Windmill, on a
+schedule
+Sends every reminder that has fallen due and
+closes every lead that has been quiet too long.
+move_lead
+1.
+Find the lead. If it is closed:
+lead-closed
+.
+2.
+Find the next stage in the Template's order. A lead moves one stage at a time and
+never backwards. If it is in the last stage:
+no-next-stage
+.
+3.
+Check that every field in that stage's
+needs
+is known for this lead. If not:
+not-ready
+,
+naming each missing field. Record
+move.refused
+.
+4.
+Move the lead, record the time, and record
+lead.moved
+with the stage it left and the
+stage it entered.
+run_follow_ups
+1.
+For each open lead, count the whole days since anything last happened on it: a field
+recorded, a move, or a call booked. A reminder does not count.
+2.
+For each follow-up in the lead's stage whose days have passed and that has not yet
+been done for this lead in this stage, do it once.
+3.
+A
+remind
+hands the message to
+send_chat_message
+. A
+close-as-quiet
+closes the
+lead.
+4.
+Record
+follow_up.sent
+or
+lead.closed
+.
+In test mode only,
+run_follow_ups
+accepts a stated date in place of the clock, so that
+two and seven days can be tested in minutes.
+Messages
+Messages to a lead are to go through Safi Chat, whose interface is not yet supplied. In this
+SOW every message is handed to one function,
+send_chat_message
+, which saves it in a
+table of messages waiting to go and shows it in the Workshop. That function is the only
+place to change when Safi Chat arrives.
+8
+/
+15
+===== PAGE 9 =====
+Rules the service enforces
+1.
+The Service holds no pipeline of its own. Stages, needs, follow-ups and messages all
+come from the Template.
+2.
+A lead enters a stage only when everything that stage needs is known.
+3.
+A lead moves one stage forward at a time. It never skips and never goes back.
+4.
+A refused move changes nothing and is recorded.
+5.
+Each follow-up is done once for a lead in a stage. A closed lead receives nothing
+further.
+6.
+A running pipeline never changes. A changed Template is a new Template and a new
+pipeline.
+7.
+What is known about a lead is kept in Supabase only. It never appears in the Gateway,
+an event or a log.
+8.
+In this SOW every lead is made up. No real person's details are used.
+9.
+The service registers through the Gateway with the caller's own token.
+Events
+One row per event in the ClickHouse table
+events
+, in the shape of
+event.schema.json
+.
+service
+is
+safi-sales
+and
+instance_guid
+is the pipeline. A lead is named by a GUID
+only.
+Event name
+Outcome
+Written when
+Keys in
+data
+pipeline.created
+ok
+or
+refused
+create_pipeline
+finished, or
+a rule stopped it.
+reason
+when
+refused
+lead.added
+ok
+A lead entered the first stage.
+lead_guid
+lead.moved
+ok
+A lead entered a new stage.
+lead_guid
+,
+from_stage
+,
+to_stage
+move.refused
+refused
+A move was refused.
+lead_guid
+,
+to_stage
+,
+missing
+call.booked
+ok
+or
+failed
+A call was booked in Calnode,
+or the booking failed.
+lead_guid
+follow_up.sent
+ok
+A reminder was handed over.
+lead_guid
+,
+stage
+9
+/
+15
+===== PAGE 10 =====
+Event name
+Outcome
+Written when
+Keys in
+data
+lead.closed
+ok
+A lead was closed.
+lead_guid
+,
+stage
+,
+reason
+Tests
+Every test passes on the developer's own Gateway instance and real services before
+handover.
+#
+Test
+Passes when
+A01
+A valid Template registers. An invalid
+one is refused.
+The Lotus AI Works pipeline returns a
+GUID. With
+stages
+removed it is refused.
+A02
+A pipeline is created by conversation
+alone.
+In the Workshop, the person asks for a
+pipeline and gets its name and GUID.
+A03
+A repeat creates no duplicate.
+create_pipeline
+twice with one
+Idempotency-Key gives one pipeline.
+A04
+A changed Template is a new Template.
+A Template with a tenth stage registers
+with its parent named. The running
+pipeline still has nine.
+A05
+One person cannot read another's
+records.
+A second signed-in person cannot read
+the first's pipeline or leads.
+A06
+A secret is refused.
+A lead field holding something shaped
+like a key is refused as
+secret-found
+.
+A07
+Three further tests, written by the
+developer.
+Each tries to break one of the nine rules,
+and fails to.
+A10
+Through all nine stages
+A made-up lead is taken from Enquiry to
+Running by conversation, one stage at a
+time.
+A11
+Refused when something is missing
+A move to Fit confirmed without
+decider
+is refused as
+not-ready
+and
+names
+decider
+. The lead stays where it
+was.
+10
+/
+15
+===== PAGE 11 =====
+#
+Test
+Passes when
+A12
+No skipping, no going back
+A move names no stage; it always goes to
+the next. Nothing moves a lead
+backwards.
+A13
+The reminder
+With the clock moved two days, a quiet
+lead in Fit confirmed gets the reminder,
+once. A second run sends nothing.
+A14
+Closed as quiet
+With the clock moved seven days, the
+lead is closed with the reason
+quiet
+.
+A15
+Only where the Template says
+A quiet lead in Enquiry gets no reminder,
+however long it waits.
+A16
+Activity resets the count
+A field recorded on day 1 means the
+reminder comes on day 3, not day 2.
+A17
+A real booking
+book_call
+makes a booking that is in
+Calnode.
+A18
+Lost
+A lead closed as lost keeps its reason and
+cannot be moved.
+A19
+A second Template, unchanged Service
+A different pipeline, written by the
+developer for a made-up business, runs
+with no change to the code.
+A20
+A Template that contradicts itself
+A stage that needs a field not in
+lead_fields
+is refused by
+create_pipeline
+.
+A21
+Nothing personal outside Supabase
+No lead's details are found in the
+Gateway, the
+events
+table or the logs.
+A22
+Two pipelines
+A lead in one pipeline is not listed in
+another.
+A23
+No secrets
+A scan of the repository and the logs
+finds no key.
+11
+/
+15
+===== PAGE 12 =====
+The proof on Lotus AI Works
+1.
+Sign in. In the Workshop, give it
+lotus-pipeline.pipeline-template.json
+and ask it
+to register the Template and create the pipeline.
+2.
+Tell it about a made-up enquiry: who they are and what they want handled. The lead is
+in Enquiry.
+3.
+Ask it to book the consultation. The booking is in Calnode. Say the call was held. The
+lead moves to Free consultation.
+4.
+Ask it to move the lead on. It refuses and says what is missing: their channels, what
+success means and who decides.
+5.
+Tell it those three. The lead moves to Fit confirmed.
+6.
+Move the clock two days. The reminder appears among the messages waiting to go.
+7.
+Say the proposal was sent, then that they accepted. The lead moves to Proposal and
+then to Won or lost.
+8.
+Take the lead on through Onboarded, Consulting, Building and Running, giving what
+each stage needs.
+9.
+Add a second made-up lead, take it to Proposal, and move the clock seven days. It is
+closed as quiet.
+10.
+Run the developer's second Template through the same Service, unchanged.
+The six hours and handover
+The six hours are the developer's alone and end at handover. The split below is a guide, not
+a rule.
+Elapsed
+Work
+Tests it brings in
+0:00 to
+0:45
+Review with the AI assistant. Write
+safi-
+sales.openapi.yaml
+. Bring up the services.
+Register the Template.
+A01
+0:45 to
+2:15
+Pipelines, leads, fields and moves. The
+Workshop.
+A02 to A05, A10 to A12, A18,
+A20, A22
+2:15 to
+3:30
+Follow-ups with Windmill and the clock.
+Messages waiting to go.
+A13 to A16
+12
+/
+15
+===== PAGE 13 =====
+Elapsed
+Work
+Tests it brings in
+3:30 to
+4:15
+Booking through Calnode. Events.
+A17, A21
+4:15 to 5:15
+The second Template, secrets and three
+tests that try to break a rule.
+A06, A07, A19, A23
+5:15 to
+6:00
+Run everything live, run the proof, freeze the
+Git version and hand over.
+All
+The handover contains:
+The running Service, at a stated address.
+The repository at the frozen version, with its lockfile and no secrets, and the Windmill
+script exported into it.
+The saved output of every test, run live, and a recording of the proof.
+Sign-in details for our tester.
+A one-page guide to using the Service.
+AI_LOG.md
+, and a list of anything unfinished or known to be wrong.
+The developer's work is done when everything in the handover is delivered and every test
+passes live. Acceptance and payment follow our own testing.
+Out of scope
+Real leads and real people's details.
+Sending a message to anyone. Messages wait in a table until Safi Chat is supplied.
+Proposals, prices and contracts as documents.
+Scoring leads, forecasts and reports.
+Any change to the Gateway or to any open source component.
+13
+/
+15
+===== PAGE 14 =====
+Attached files
+File
+What it is
+Checked on 10 December
+2026
+pipeline-template.schema.json
+The Pipeline Template
+schema, version 1.0.0
+Valid JSON Schema, Draft
+2020-12. Three bad
+Templates are refused.
+lotus-pipeline.pipeline-
+template.json
+The first Template,
+nine stages
+Passes the schema. Every
+field a stage needs is in
+lead_fields
+.
+instantiation.openapi.yaml
+The standard
+Gateway interface
+Valid OpenAPI 3.1
+business.schema.json
+,
+lotus-ai-
+works.business.json
+The shared business
+description
+Valid, and the file passes
+event.schema.json
+,
+events.clickhouse.sql
+The standard event
+shape and table
+Valid, and the table was
+created in ClickHouse
+None of the files has been run against a real Gateway, Windmill or Calnode.
+Open points
+#
+Point
+This SOW assumes
+1
+Safi Chat
+Not supplied. Messages are saved in a
+table and shown in the Workshop.
+2
+The second best-practice Template
+The developer writes one for a made-up
+business. Which real kind of business it
+should be is not decided.
+3
+What counts as quiet
+Whole days since a field was recorded,
+the lead moved or a call was booked
+4
+A lead that declines at stage 5
+It is closed as lost with the reason, and
+goes no further.
+14
+/
+15
+===== PAGE 15 =====
+#
+Point
+This SOW assumes
+5
+The Service's own OpenAPI file
+The developer writes it first, from the
+Operations table. We have not supplied
+one.
+6
+The delivery window and our testing
+after handover
+24 hours. No time limit and no fix round
+are stated for our testing.
+15
+/
+15
