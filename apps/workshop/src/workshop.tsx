@@ -69,7 +69,7 @@ export function App() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState("");
-  const [showSignIn, setShowSignIn] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
 
   async function signInWithSupabase(event: React.FormEvent) {
     event.preventDefault();
@@ -78,6 +78,7 @@ export function App() {
       setAuthError("Supabase client settings (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY) are not configured.");
       return;
     }
+    setSigningIn(true);
     try {
       const response = await fetch(`${supabaseUrl.replace(/\/$/, "")}/auth/v1/token?grant_type=password`, {
         method: "POST",
@@ -92,9 +93,10 @@ export function App() {
       localStorage.removeItem("safi-sales:last-pipeline");
       setToken(data.access_token);
       setPassword("");
-      setShowSignIn(false);
     } catch (reason) {
       setAuthError(reason instanceof Error ? reason.message : "Sign-in failed.");
+    } finally {
+      setSigningIn(false);
     }
   }
 
@@ -104,19 +106,35 @@ export function App() {
     setToken(defaultLocalToken);
   }
 
+  if (supabaseUrl && supabaseAnonKey && token.startsWith("local:")) {
+    return (
+      <div className="auth-page">
+        <form className="auth-card" onSubmit={(event) => void signInWithSupabase(event)}>
+          <div className="auth-head">
+            <div className="brand-mark">S</div>
+            <div><div className="brand-name">Safi Sales</div><div className="brand-caption">Pipeline workshop</div></div>
+          </div>
+          <h1>Sign in</h1>
+          <p className="auth-sub">Sign in with your workspace account to create pipelines, work made-up leads, and book consultations.</p>
+          {authError && <div className="error-banner" role="alert"><span>{authError}</span></div>}
+          <label className="auth-field">Email
+            <input type="email" autoComplete="email" placeholder="you@company.com" value={email} onChange={(event) => setEmail(event.target.value)} required />
+          </label>
+          <label className="auth-field">Password
+            <input type="password" autoComplete="current-password" placeholder="Enter password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+          </label>
+          <button className="primary-button auth-submit" type="submit" disabled={signingIn}>{signingIn ? "Signing in…" : "Sign in"}</button>
+          <div className="auth-foot"><span>Made-up lead data only</span><span>© 2026 Lotus AI Works LLC</span></div>
+        </form>
+      </div>
+    );
+  }
+
   return (
     <WorkshopSession
       key={token}
       token={token}
       isLocalToken={token.startsWith("local:")}
-      showSignIn={showSignIn}
-      setShowSignIn={setShowSignIn}
-      email={email}
-      setEmail={setEmail}
-      password={password}
-      setPassword={setPassword}
-      authError={authError}
-      onSignIn={signInWithSupabase}
       onSignOut={signOut}
     />
   );
@@ -125,18 +143,10 @@ export function App() {
 interface WorkshopSessionProps {
   token: string;
   isLocalToken: boolean;
-  showSignIn: boolean;
-  setShowSignIn: (value: boolean) => void;
-  email: string;
-  setEmail: (value: string) => void;
-  password: string;
-  setPassword: (value: string) => void;
-  authError: string;
-  onSignIn: (event: React.FormEvent) => Promise<void>;
   onSignOut: () => void;
 }
 
-function WorkshopSession({ token, isLocalToken, showSignIn, setShowSignIn, email, setEmail, password, setPassword, authError, onSignIn, onSignOut }: WorkshopSessionProps) {
+function WorkshopSession({ token, isLocalToken, onSignOut }: WorkshopSessionProps) {
   const [pipeline, setPipeline] = useState<Pipeline | null>(null);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [messages, setMessages] = useState<QueuedMessage[]>([]);
@@ -147,6 +157,8 @@ function WorkshopSession({ token, isLocalToken, showSignIn, setShowSignIn, email
   const [fieldId, setFieldId] = useState("who");
   const [fieldValue, setFieldValue] = useState("");
   const [newFields, setNewFields] = useState<Record<string, string>>({ who: "", "wants-handled": "" });
+  const [bookingAt, setBookingAt] = useState(() => new Date(Date.now() + 86_400_000).toISOString().slice(0, 16));
+  const [bookingNote, setBookingNote] = useState("");
   const tokenRef = useRef(token);
   tokenRef.current = token;
 
@@ -218,13 +230,28 @@ function WorkshopSession({ token, isLocalToken, showSignIn, setShowSignIn, email
 
   async function performLeadAction(action: "move" | "close") {
     if (!pipeline || !activeLead) return;
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setBookingNote("");
     try {
       await api(token, `/pipelines/${pipeline.guid}/leads/${activeLead.guid}/${action}`, {
         method: "POST", ...(action === "close" ? { body: JSON.stringify({ reason: "other" }) } : {}),
       });
       await refresh(pipeline.guid);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Lead action failed."); }
+    finally { setBusy(false); }
+  }
+
+  async function bookCall() {
+    if (!pipeline || !activeLead || !bookingAt) return;
+    setBusy(true); setError(""); setBookingNote("");
+    try {
+      const startsAt = new Date(bookingAt).toISOString();
+      const result = await api<{ bookingId: string; startsAt: string }>(token, `/pipelines/${pipeline.guid}/leads/${activeLead.guid}/book-call`, {
+        method: "POST",
+        body: JSON.stringify({ starts_at: startsAt }),
+      });
+      setBookingNote(`Booked consultation (${result.bookingId}) for ${new Date(result.startsAt).toLocaleString()}.`);
+      await refresh(pipeline.guid);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Call booking failed."); }
     finally { setBusy(false); }
   }
 
@@ -243,16 +270,14 @@ function WorkshopSession({ token, isLocalToken, showSignIn, setShowSignIn, email
           <div><div className="brand-name">Safi Sales</div><div className="brand-caption">Pipeline workshop</div></div>
           <div className="topbar-spacer" />
           <div className="demo-tag"><span /> Made-up lead data only</div>
-          {isLocalToken ? (
-            <button className="quiet-button" type="button" onClick={() => setShowSignIn(!showSignIn)}>Sign in</button>
-          ) : (
+          {!isLocalToken && (
             <button className="quiet-button" type="button" onClick={onSignOut}>Sign out</button>
           )}
           <div className="profile-dot">{isLocalToken ? "LA" : "SU"}</div>
         </header>
 
         <aside className="sidebar">
-          <div className="sidebar-heading">Workspace <span className="workspace-pill">LOCAL</span></div>
+          <div className="sidebar-heading">Workspace <span className="workspace-pill">{isLocalToken ? "LOCAL" : "CONNECTED"}</span></div>
           <div className="business-card"><div className="business-logo">L</div><div><strong>Lotus AI Works</strong><small>Sales pipeline</small></div><span className="chevron">⌄</span></div>
           <div className="section-row"><span>YOUR PIPELINES</span><span className="count-pill">{pipeline ? 1 : 0}</span></div>
           {pipeline ? <button className="pipeline-nav active" onClick={() => refresh()}><span className="pipeline-icon">▥</span><span className="pipeline-nav-text">{pipeline.template.name}</span><span className="nav-dots">···</span></button> : <div className="empty-pipelines">No pipeline yet</div>}
@@ -266,16 +291,6 @@ function WorkshopSession({ token, isLocalToken, showSignIn, setShowSignIn, email
             <div><div className="eyebrow">WORKSHOP <span>/</span> {pipeline ? "PIPELINE" : "GETTING STARTED"}</div><h1>{pipeline?.template.name ?? "Build your sales pipeline"}</h1><p>{pipeline ? "Create, qualify, and move made-up leads through the stages in your Template." : "Start with the Lotus AI Works pipeline Template, then work a made-up enquiry."}</p></div>
             <button className="primary-button" onClick={pipeline ? () => void refresh() : createPipeline} disabled={busy}>{pipeline ? "↻ Refresh" : "Create pipeline"}</button>
           </div>
-          {showSignIn && (
-            <form className="error-banner" onSubmit={(event) => void onSignIn(event)} style={{ gap: "0.5rem", flexWrap: "wrap" }}>
-              <strong>Supabase Sign-In</strong>
-              <input type="email" autoComplete="email" placeholder="Email" value={email} onChange={(event) => setEmail(event.target.value)} required />
-              <input type="password" autoComplete="current-password" placeholder="Password" value={password} onChange={(event) => setPassword(event.target.value)} required />
-              <button className="primary-button" type="submit">Sign in</button>
-              <button className="quiet-button" type="button" onClick={() => setShowSignIn(false)}>Cancel</button>
-              {authError && <span>{authError}</span>}
-            </form>
-          )}
           {error && <div className="error-banner" role="alert"><strong>Action needs attention</strong><span>{error}</span><button onClick={() => setError("")}>Dismiss</button></div>}
           {!pipeline ? <section className="welcome-card"><div className="welcome-kicker">YOUR SALES, IN ONE PLACE</div><h2>A clear path from enquiry to running.</h2><p>The Template defines every stage, the information needed to move forward, and when follow-ups are due.</p><button className="primary-button" onClick={createPipeline} disabled={busy}>Create the Lotus AI Works pipeline <span>→</span></button></section> : (
             <div className="content-grid">
@@ -305,7 +320,7 @@ function WorkshopSession({ token, isLocalToken, showSignIn, setShowSignIn, email
                   </ThreadPrimitive.Root>
                 </div>
 
-                {activeLead && <div className="card detail-card"><div className="card-heading"><div><div className="card-kicker">SELECTED LEAD</div><h2>{String(activeLead.fields[titleField ?? ""] ?? "Lead details")}</h2></div><span className={`status-chip ${activeLead.status}`}>{activeLead.status}</span></div><p className="detail-stage">{currentStage?.name ?? activeLead.stageId} <span>·</span> {currentStage?.enter_when}</p><div className="field-list">{Object.entries(activeLead.fields).map(([key, value]) => <div className="field-line" key={key}><span>{leadLabels.get(key) ?? key}</span><strong>{typeof value === "string" ? value : JSON.stringify(value)}</strong></div>)}</div>{activeLead.status === "open" && <><div className="field-update"><select value={fieldId} onChange={(event) => setFieldId(event.target.value)}>{pipeline.template.lead_fields.map((field) => <option key={field.id} value={field.id}>{field.label}</option>)}</select><input value={fieldValue} onChange={(event) => setFieldValue(event.target.value)} placeholder="Newly known value" /><button className="icon-action" onClick={updateField} disabled={!fieldValue || busy} aria-label="Save field">↵</button></div><div className="lead-actions"><button className="secondary-button" onClick={() => performLeadAction("move")} disabled={busy}>Move to next stage <span>→</span></button><button className="quiet-button" onClick={() => performLeadAction("close")} disabled={busy}>Close as lost</button></div></>}
+                {activeLead && <div className="card detail-card"><div className="card-heading"><div><div className="card-kicker">SELECTED LEAD</div><h2>{String(activeLead.fields[titleField ?? ""] ?? "Lead details")}</h2></div><span className={`status-chip ${activeLead.status}`}>{activeLead.status}</span></div><p className="detail-stage">{currentStage?.name ?? activeLead.stageId} <span>·</span> {currentStage?.enter_when}</p><div className="field-list">{Object.entries(activeLead.fields).map(([key, value]) => <div className="field-line" key={key}><span>{leadLabels.get(key) ?? key}</span><strong>{typeof value === "string" ? value : JSON.stringify(value)}</strong></div>)}</div>{activeLead.status === "open" && <><div className="field-update"><select value={fieldId} onChange={(event) => setFieldId(event.target.value)}>{pipeline.template.lead_fields.map((field) => <option key={field.id} value={field.id}>{field.label}</option>)}</select><input value={fieldValue} onChange={(event) => setFieldValue(event.target.value)} placeholder="Newly known value" /><button className="icon-action" onClick={updateField} disabled={!fieldValue || busy} aria-label="Save field">↵</button></div><div className="field-update"><input type="datetime-local" value={bookingAt} onChange={(event) => setBookingAt(event.target.value)} aria-label="Consultation date and time" /><button className="secondary-button" style={{ marginTop: "5px" }} onClick={bookCall} disabled={!bookingAt || busy}>Book call</button></div>{bookingNote && <div className="privacy-hint">{bookingNote}</div>}<div className="lead-actions"><button className="secondary-button" onClick={() => performLeadAction("move")} disabled={busy}>Move to next stage <span>→</span></button><button className="quiet-button" onClick={() => performLeadAction("close")} disabled={busy}>Close as lost</button></div></>}
                   {tokenValues.length > 0 && <div className="privacy-hint"><span>◈</span> Lead details stay in the private data store and are excluded from Gateway records, events, and logs.</div>}
                 </div>}
 
@@ -313,7 +328,7 @@ function WorkshopSession({ token, isLocalToken, showSignIn, setShowSignIn, email
               </section>
             </div>
           )}
-          <footer className="page-footer"><span>© 2026 Lotus AI Works LLC</span><span>Service status <b>●</b> Local Workshop</span></footer>
+          <footer className="page-footer"><span>© 2026 Lotus AI Works LLC</span><span>Service status <b>●</b> {isLocalToken ? "Local Workshop" : "Connected Workshop"}</span></footer>
         </main>
       </div>
     </AssistantRuntimeProvider>
