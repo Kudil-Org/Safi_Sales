@@ -251,17 +251,6 @@ function WorkshopSession({ token, isLocalToken, showSignIn, setShowSignIn, email
           <div className="profile-dot">{isLocalToken ? "LA" : "SU"}</div>
         </header>
 
-        {showSignIn && (
-          <form className="error-banner" onSubmit={(event) => void onSignIn(event)} style={{ gap: "0.5rem", flexWrap: "wrap" }}>
-            <strong>Supabase Sign-In</strong>
-            <input type="email" placeholder="Email" value={email} onChange={(event) => setEmail(event.target.value)} required />
-            <input type="password" placeholder="Password" value={password} onChange={(event) => setPassword(event.target.value)} required />
-            <button className="primary-button" type="submit">Sign in</button>
-            <button className="quiet-button" type="button" onClick={() => setShowSignIn(false)}>Cancel</button>
-            {authError && <span>{authError}</span>}
-          </form>
-        )}
-
         <aside className="sidebar">
           <div className="sidebar-heading">Workspace <span className="workspace-pill">LOCAL</span></div>
           <div className="business-card"><div className="business-logo">L</div><div><strong>Lotus AI Works</strong><small>Sales pipeline</small></div><span className="chevron">⌄</span></div>
@@ -277,6 +266,16 @@ function WorkshopSession({ token, isLocalToken, showSignIn, setShowSignIn, email
             <div><div className="eyebrow">WORKSHOP <span>/</span> {pipeline ? "PIPELINE" : "GETTING STARTED"}</div><h1>{pipeline?.template.name ?? "Build your sales pipeline"}</h1><p>{pipeline ? "Create, qualify, and move made-up leads through the stages in your Template." : "Start with the Lotus AI Works pipeline Template, then work a made-up enquiry."}</p></div>
             <button className="primary-button" onClick={pipeline ? () => void refresh() : createPipeline} disabled={busy}>{pipeline ? "↻ Refresh" : "Create pipeline"}</button>
           </div>
+          {showSignIn && (
+            <form className="error-banner" onSubmit={(event) => void onSignIn(event)} style={{ gap: "0.5rem", flexWrap: "wrap" }}>
+              <strong>Supabase Sign-In</strong>
+              <input type="email" autoComplete="email" placeholder="Email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+              <input type="password" autoComplete="current-password" placeholder="Password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+              <button className="primary-button" type="submit">Sign in</button>
+              <button className="quiet-button" type="button" onClick={() => setShowSignIn(false)}>Cancel</button>
+              {authError && <span>{authError}</span>}
+            </form>
+          )}
           {error && <div className="error-banner" role="alert"><strong>Action needs attention</strong><span>{error}</span><button onClick={() => setError("")}>Dismiss</button></div>}
           {!pipeline ? <section className="welcome-card"><div className="welcome-kicker">YOUR SALES, IN ONE PLACE</div><h2>A clear path from enquiry to running.</h2><p>The Template defines every stage, the information needed to move forward, and when follow-ups are due.</p><button className="primary-button" onClick={createPipeline} disabled={busy}>Create the Lotus AI Works pipeline <span>→</span></button></section> : (
             <div className="content-grid">
