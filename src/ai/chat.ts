@@ -1,7 +1,7 @@
 // Copyright 2026 Lotus AI Works LLC. Proprietary and confidential.
 
 import { createOpenAI } from "@ai-sdk/openai";
-import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, streamText, toUIMessageStream, tool } from "ai";
+import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, stepCountIs, streamText, tool } from "ai";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import business from "../../specs/lotus-ai-works.business.json" with { type: "json" };
@@ -17,13 +17,13 @@ interface ChatOptions { service: SalesService; config: AppConfig; auth: AuthOpti
 
 const id = z.string().uuid();
 const record = z.record(z.string(), z.unknown());
-const systemPrompt = `You are the Lotus AI Works sales Workshop assistant. Work only on made-up leads. Never ask for passwords, keys, access tokens, or real people's details. Never send messages; reminders are queued for Safi Chat. Use only the operations provided as tools, explain refusals plainly, and do not claim an action succeeded until its tool returns success. Use facts only from this business description and never invent pricing. The first consultation is free, prices are on request, delivery takes four weeks after onboarding into the customer's AWS account. A named Lotus AI Works person watches over each deployed service.\nBusiness facts: ${JSON.stringify(business.facts)}\nDefault Pipeline Template: ${JSON.stringify(lotusPipeline)}`;
+const systemPrompt = `You are the Lotus AI Works sales Workshop assistant. Work only on made-up leads. Never ask for passwords, keys, access tokens, or real people's details. Never send messages; reminders are queued for Safi Chat. Use only the operations provided as tools, explain refusals plainly, and do not claim an action succeeded until its tool returns success. Always reply in plain text after using a tool; when create_pipeline succeeds, include "Pipeline GUID: <guid>". Use facts only from this business description and never invent pricing. The first consultation is free, prices are on request, delivery takes four weeks after onboarding into the customer's AWS account. A named Lotus AI Works person watches over each deployed service.\nBusiness facts: ${JSON.stringify(business.facts)}\nDefault Pipeline Template: ${JSON.stringify(lotusPipeline)}`;
 
 export function registerChatRoute(app: FastifyInstance, options: ChatOptions) {
   const auth = requireUser(options.auth);
   app.post("/api/chat", { preHandler: auth }, async (request, reply) => {
     const user = userContext(request);
-    const body = z.object({ messages: z.array(record) }).safeParse(request.body);
+    const body = z.object({ messages: z.array(record), pipelineGuid: id.optional() }).safeParse(request.body);
     if (!body.success) throw new SalesError("invalid-request", "Chat messages are invalid.", 400);
     if (!options.config.litellmBaseUrl) {
       const latest = body.data.messages.at(-1);
@@ -89,8 +89,9 @@ export function registerChatRoute(app: FastifyInstance, options: ChatOptions) {
       }),
     };
     const messages = await convertToModelMessages(body.data.messages as never[]);
-    const result = streamText({ model: provider.chat(options.config.litellmModel), system: systemPrompt, messages, tools: toolset });
-    const response = createUIMessageStreamResponse({ stream: toUIMessageStream({ stream: result.stream }) });
+    const activeNote = body.data.pipelineGuid ? `\nActive pipeline GUID in the Workshop UI: ${body.data.pipelineGuid}` : "";
+    const result = streamText({ model: provider.chat(options.config.litellmModel), system: `${systemPrompt}${activeNote}`, messages, tools: toolset, stopWhen: stepCountIs(5) });
+    const response = result.toUIMessageStreamResponse();
     response.headers.forEach((value, name) => reply.header(name, value));
     reply.code(response.status);
     return reply.send(response.body ?? "");

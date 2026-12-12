@@ -95,6 +95,11 @@ export async function registerApiRoutes(app: FastifyInstance, options: ApiOption
     return options.gateway.getInstance(instance_guid, user.token);
   });
 
+  app.get("/api/pipelines", { preHandler: auth }, async (request) => {
+    const user = userContext(request);
+    return options.service.listPipelines(user.ownerGuid);
+  });
+
   app.post("/api/pipelines", { preHandler: auth }, async (request, reply) => {
     const user = userContext(request);
     const idempotencyKey = keyFrom(request);

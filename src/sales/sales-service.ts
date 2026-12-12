@@ -95,6 +95,10 @@ export class SalesService {
     return pipelineGuid ? this.dependencies.store.getPipeline(pipelineGuid) : null;
   }
 
+  async listPipelines(ownerGuid: Guid): Promise<Pipeline[]> {
+    return this.dependencies.store.listPipelines(ownerGuid);
+  }
+
   async getPipeline(input: { ownerGuid: Guid; pipelineGuid: Guid }) {
     const pipeline = await this.requirePipeline(input.ownerGuid, input.pipelineGuid);
     const leads = await this.dependencies.store.listLeads(pipeline.guid);

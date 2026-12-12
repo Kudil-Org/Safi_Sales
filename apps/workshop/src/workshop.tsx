@@ -21,14 +21,20 @@ type Pipeline = {
 type Lead = { guid: string; stageId: string; status: "open" | "closed"; fields: Record<string, unknown>; closedReason: string | null };
 type QueuedMessage = { guid: string; leadGuid: string; body: string; createdAt: string; status: string };
 
-function ChatPipelineSync({ onPipelineCreated }: { onPipelineCreated: (guid: string) => void }) {
+function ChatPipelineSync({ onPipelineCreated, onChatTurnFinished }: { onPipelineCreated: (guid: string) => void; onChatTurnFinished: () => void }) {
   const lastMessage = useAuiState((state) => state.thread.messages.at(-1));
+  const isRunning = useAuiState((state) => state.thread.isRunning);
+  const wasRunning = useRef(false);
   useEffect(() => {
     if (!lastMessage || lastMessage.role !== "assistant") return;
     const content = JSON.stringify(lastMessage);
     const match = content.match(/Pipeline GUID: ([0-9a-f-]{36})/i);
     if (match) onPipelineCreated(match[1]!);
   }, [lastMessage, onPipelineCreated]);
+  useEffect(() => {
+    if (wasRunning.current && !isRunning) onChatTurnFinished();
+    wasRunning.current = isRunning;
+  }, [isRunning, onChatTurnFinished]);
   return null;
 }
 
@@ -147,6 +153,7 @@ interface WorkshopSessionProps {
 }
 
 function WorkshopSession({ token, isLocalToken, onSignOut }: WorkshopSessionProps) {
+  const [pipelines, setPipelines] = useState<Pipeline[]>([]);
   const [pipeline, setPipeline] = useState<Pipeline | null>(null);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [messages, setMessages] = useState<QueuedMessage[]>([]);
@@ -161,11 +168,24 @@ function WorkshopSession({ token, isLocalToken, onSignOut }: WorkshopSessionProp
   const [bookingNote, setBookingNote] = useState("");
   const tokenRef = useRef(token);
   tokenRef.current = token;
+  const pipelineGuidRef = useRef<string | undefined>(undefined);
+  pipelineGuidRef.current = pipeline?.guid;
+  const templateInputRef = useRef<HTMLInputElement | null>(null);
 
   const runtime = useChatRuntime({
-    transport: new AssistantChatTransport({ api: "/api/chat", headers: { authorization: `Bearer ${token}` } }),
+    transport: new AssistantChatTransport({
+      api: "/api/chat",
+      headers: { authorization: `Bearer ${token}` },
+      body: () => (pipelineGuidRef.current ? { pipelineGuid: pipelineGuidRef.current } : {}),
+    }),
   });
   const activeLead = useMemo(() => leads.find((lead) => lead.guid === selectedLead) ?? null, [leads, selectedLead]);
+
+  const refreshPipelines = useCallback(async () => {
+    const list = await api<Pipeline[]>(tokenRef.current, "/pipelines");
+    setPipelines(list);
+    return list;
+  }, []);
 
   const refresh = useCallback(async (pipelineGuid = pipeline?.guid) => {
     if (!pipelineGuid) return;
@@ -184,27 +204,53 @@ function WorkshopSession({ token, isLocalToken, onSignOut }: WorkshopSessionProp
     setPipeline(detail);
     setTemplateChoice(detail.template.business === "harbour-kettles" ? "harbour" : "lotus");
     setFieldId(detail.template.lead_fields[0]?.id ?? "");
-    await refresh(detail.guid);
-  }, [refresh]);
+    setNewFields({});
+    await Promise.all([refresh(detail.guid), refreshPipelines()]);
+  }, [refresh, refreshPipelines]);
   const syncChatPipeline = useCallback((guid: string) => {
     void loadPipeline(guid).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load the created pipeline."));
   }, [loadPipeline]);
+  const syncChatTurn = useCallback(() => {
+    if (pipelineGuidRef.current) void refresh(pipelineGuidRef.current);
+    void refreshPipelines();
+  }, [refresh, refreshPipelines]);
 
   useEffect(() => {
     let alive = true;
-    const lastPipelineGuid = localStorage.getItem("safi-sales:last-pipeline");
-    if (lastPipelineGuid) void loadPipeline(lastPipelineGuid).catch((reason: unknown) => { if (alive) { localStorage.removeItem("safi-sales:last-pipeline"); setError(reason instanceof Error ? reason.message : "Could not load the last pipeline."); } });
+    void refreshPipelines().then((list) => {
+      if (!alive) return;
+      const lastPipelineGuid = localStorage.getItem("safi-sales:last-pipeline");
+      const target = (lastPipelineGuid && list.some((item) => item.guid === lastPipelineGuid) ? lastPipelineGuid : list[0]?.guid);
+      if (target) return loadPipeline(target);
+    }).catch((reason: unknown) => {
+      if (alive) {
+        localStorage.removeItem("safi-sales:last-pipeline");
+        setError(reason instanceof Error ? reason.message : "Could not load pipelines.");
+      }
+    });
     return () => { alive = false; };
-  }, [loadPipeline]);
+  }, [loadPipeline, refreshPipelines]);
 
-  async function createPipeline() {
+  async function createPipeline(customTemplate?: unknown) {
     setBusy(true); setError("");
     try {
-      const selectedTemplate = templateChoice === "lotus" ? lotusPipeline : harbourPipeline;
+      const selectedTemplate = customTemplate ?? (templateChoice === "lotus" ? lotusPipeline : harbourPipeline);
       const created = await api<{ guid: string }>(token, "/pipelines", { method: "POST", headers: { "Idempotency-Key": uuidV7() }, body: JSON.stringify({ template: selectedTemplate }) });
       await loadPipeline(created.guid);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Pipeline creation failed."); }
     finally { setBusy(false); }
+  }
+
+  async function uploadTemplateFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text()) as unknown;
+      await createPipeline(parsed);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not parse Template JSON.");
+    }
   }
 
   async function addLead() {
@@ -263,7 +309,7 @@ function WorkshopSession({ token, isLocalToken, onSignOut }: WorkshopSessionProp
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <ChatPipelineSync onPipelineCreated={syncChatPipeline} />
+      <ChatPipelineSync onPipelineCreated={syncChatPipeline} onChatTurnFinished={syncChatTurn} />
       <div className="workshop-shell">
         <header className="topbar">
           <div className="brand-mark">S</div>
@@ -279,20 +325,28 @@ function WorkshopSession({ token, isLocalToken, onSignOut }: WorkshopSessionProp
         <aside className="sidebar">
           <div className="sidebar-heading">Workspace <span className="workspace-pill">{isLocalToken ? "LOCAL" : "CONNECTED"}</span></div>
           <div className="business-card"><div className="business-logo">L</div><div><strong>Lotus AI Works</strong><small>Sales pipeline</small></div><span className="chevron">⌄</span></div>
-          <div className="section-row"><span>YOUR PIPELINES</span><span className="count-pill">{pipeline ? 1 : 0}</span></div>
-          {pipeline ? <button className="pipeline-nav active" onClick={() => refresh()}><span className="pipeline-icon">▥</span><span className="pipeline-nav-text">{pipeline.template.name}</span><span className="nav-dots">···</span></button> : <div className="empty-pipelines">No pipeline yet</div>}
+          <div className="section-row"><span>YOUR PIPELINES</span><span className="count-pill">{pipelines.length}</span></div>
+          {pipelines.length > 0 ? pipelines.map((item) => (
+            <button key={item.guid} className={`pipeline-nav ${item.guid === pipeline?.guid ? "active" : ""}`} onClick={() => void loadPipeline(item.guid)}>
+              <span className="pipeline-icon">▥</span>
+              <span className="pipeline-nav-text">{item.template.name}</span>
+              <span className="nav-dots">···</span>
+            </button>
+          )) : <div className="empty-pipelines">No pipeline yet</div>}
           <label className="template-select-label">Start from a Template<select value={templateChoice} onChange={(event) => setTemplateChoice(event.target.value as "lotus" | "harbour")}><option value="lotus">Lotus AI Works sales</option><option value="harbour">Harbour Kettles support</option></select></label>
-          <button className="new-pipeline" disabled={busy} onClick={createPipeline}><span>＋</span> New pipeline</button>
+          <button className="new-pipeline" disabled={busy} onClick={() => void createPipeline()}><span>＋</span> New pipeline</button>
+          <input ref={templateInputRef} type="file" accept=".json,application/json" style={{ display: "none" }} onChange={(event) => void uploadTemplateFile(event)} />
+          <button className="new-pipeline" disabled={busy} onClick={() => templateInputRef.current?.click()}><span>↑</span> Upload Template JSON</button>
           <div className="sidebar-bottom"><div className="help-icon">?</div><div><strong>Workshop help</strong><small>Working with your pipeline</small></div></div>
         </aside>
 
         <main className="main-area">
           <div className="page-heading">
             <div><div className="eyebrow">WORKSHOP <span>/</span> {pipeline ? "PIPELINE" : "GETTING STARTED"}</div><h1>{pipeline?.template.name ?? "Build your sales pipeline"}</h1><p>{pipeline ? "Create, qualify, and move made-up leads through the stages in your Template." : "Start with the Lotus AI Works pipeline Template, then work a made-up enquiry."}</p></div>
-            <button className="primary-button" onClick={pipeline ? () => void refresh() : createPipeline} disabled={busy}>{pipeline ? "↻ Refresh" : "Create pipeline"}</button>
+            <button className="primary-button" onClick={pipeline ? () => void refresh() : () => void createPipeline()} disabled={busy}>{pipeline ? "↻ Refresh" : "Create pipeline"}</button>
           </div>
           {error && <div className="error-banner" role="alert"><strong>Action needs attention</strong><span>{error}</span><button onClick={() => setError("")}>Dismiss</button></div>}
-          {!pipeline ? <section className="welcome-card"><div className="welcome-kicker">YOUR SALES, IN ONE PLACE</div><h2>A clear path from enquiry to running.</h2><p>The Template defines every stage, the information needed to move forward, and when follow-ups are due.</p><button className="primary-button" onClick={createPipeline} disabled={busy}>Create the Lotus AI Works pipeline <span>→</span></button></section> : (
+          {!pipeline ? <section className="welcome-card"><div className="welcome-kicker">YOUR SALES, IN ONE PLACE</div><h2>A clear path from enquiry to running.</h2><p>The Template defines every stage, the information needed to move forward, and when follow-ups are due.</p><button className="primary-button" onClick={() => void createPipeline()} disabled={busy}>Create the Lotus AI Works pipeline <span>→</span></button></section> : (
             <div className="content-grid">
               <section className="left-column">
                 <div className="card stages-card">
