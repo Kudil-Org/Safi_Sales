@@ -166,6 +166,9 @@ function WorkshopSession({ token, isLocalToken, onSignOut }: WorkshopSessionProp
   const [newFields, setNewFields] = useState<Record<string, string>>({ who: "", "wants-handled": "" });
   const [bookingAt, setBookingAt] = useState(() => new Date(Date.now() + 86_400_000).toISOString().slice(0, 16));
   const [bookingNote, setBookingNote] = useState("");
+  const [hiddenPipelines, setHiddenPipelines] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem("safi-sales:hidden-pipelines") ?? "[]") as string[]; } catch { return []; }
+  });
   const tokenRef = useRef(token);
   tokenRef.current = token;
   const pipelineGuidRef = useRef<string | undefined>(undefined);
@@ -301,6 +304,27 @@ function WorkshopSession({ token, isLocalToken, onSignOut }: WorkshopSessionProp
     finally { setBusy(false); }
   }
 
+  const visiblePipelines = useMemo(() => pipelines.filter((item) => !hiddenPipelines.includes(item.guid)), [pipelines, hiddenPipelines]);
+
+  function hidePipeline(guid: string) {
+    const next = [...new Set([...hiddenPipelines, guid])];
+    setHiddenPipelines(next);
+    localStorage.setItem("safi-sales:hidden-pipelines", JSON.stringify(next));
+    if (pipeline?.guid === guid) {
+      const remaining = pipelines.find((item) => !next.includes(item.guid));
+      if (remaining) void loadPipeline(remaining.guid);
+      else {
+        localStorage.removeItem("safi-sales:last-pipeline");
+        setPipeline(null); setLeads([]); setMessages([]);
+      }
+    }
+  }
+
+  function restoreHiddenPipelines() {
+    setHiddenPipelines([]);
+    localStorage.removeItem("safi-sales:hidden-pipelines");
+  }
+
   const currentStage = pipeline?.stages.find((stage) => stage.id === activeLead?.stageId);
   const firstStage = pipeline?.stages[0];
   const leadLabels = new Map(pipeline?.template.lead_fields.map((field) => [field.id, field.label]) ?? []);
@@ -325,14 +349,19 @@ function WorkshopSession({ token, isLocalToken, onSignOut }: WorkshopSessionProp
         <aside className="sidebar">
           <div className="sidebar-heading">Workspace <span className="workspace-pill">{isLocalToken ? "LOCAL" : "CONNECTED"}</span></div>
           <div className="business-card"><div className="business-logo">L</div><div><strong>Lotus AI Works</strong><small>Sales pipeline</small></div><span className="chevron">⌄</span></div>
-          <div className="section-row"><span>YOUR PIPELINES</span><span className="count-pill">{pipelines.length}</span></div>
-          {pipelines.length > 0 ? pipelines.map((item) => (
-            <button key={item.guid} className={`pipeline-nav ${item.guid === pipeline?.guid ? "active" : ""}`} onClick={() => void loadPipeline(item.guid)}>
-              <span className="pipeline-icon">▥</span>
-              <span className="pipeline-nav-text">{item.template.name}</span>
-              <span className="nav-dots">···</span>
-            </button>
-          )) : <div className="empty-pipelines">No pipeline yet</div>}
+          <div className="section-row"><span>YOUR PIPELINES</span><span className="count-pill">{visiblePipelines.length}</span></div>
+          <div className="pipeline-list">
+            {visiblePipelines.length > 0 ? visiblePipelines.map((item) => (
+              <div key={item.guid} className="pipeline-item">
+                <button className={`pipeline-nav ${item.guid === pipeline?.guid ? "active" : ""}`} onClick={() => void loadPipeline(item.guid)}>
+                  <span className="pipeline-icon">▥</span>
+                  <span className="pipeline-nav-text">{item.template.name}</span>
+                </button>
+                <button className="pipeline-remove" type="button" title="Hide pipeline from sidebar" aria-label={`Hide ${item.template.name}`} onClick={() => hidePipeline(item.guid)}>×</button>
+              </div>
+            )) : <div className="empty-pipelines">No pipeline yet</div>}
+          </div>
+          {hiddenPipelines.length > 0 && <button className="restore-hidden" type="button" onClick={restoreHiddenPipelines}>Show {hiddenPipelines.length} hidden</button>}
           <label className="template-select-label">Start from a Template<select value={templateChoice} onChange={(event) => setTemplateChoice(event.target.value as "lotus" | "harbour")}><option value="lotus">Lotus AI Works sales</option><option value="harbour">Harbour Kettles support</option></select></label>
           <button className="new-pipeline" disabled={busy} onClick={() => void createPipeline()}><span>＋</span> New pipeline</button>
           <input ref={templateInputRef} type="file" accept=".json,application/json" style={{ display: "none" }} onChange={(event) => void uploadTemplateFile(event)} />
